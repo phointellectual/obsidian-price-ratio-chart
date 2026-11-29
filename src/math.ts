@@ -79,7 +79,7 @@ export function olsWindow(values: number[], window: number): RegressionResult {
  * `values`, with nulls before the first computable index (index = period).
  */
 export function rsiWilder(values: number[], period = 14): (number | null)[] {
-	const out: (number | null)[] = new Array(values.length).fill(null);
+	const out: (number | null)[] = new Array<number | null>(values.length).fill(null);
 	if (values.length <= period) return out;
 	let avgGain = 0;
 	let avgLoss = 0;

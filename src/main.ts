@@ -3,6 +3,7 @@ import {
 	Plugin,
 	PluginSettingTab,
 	Setting,
+	SettingDefinitionItem,
 	requestUrl,
 } from "obsidian";
 import { PricePoint, alignRatio, olsWindow, rsiWilder, zScore } from "./math";
@@ -171,7 +172,7 @@ export default class PriceRatioChartPlugin extends Plugin {
 			this.cache[key] = { fetchedAt: Date.now(), points };
 			void this.saveDataAll();
 			return { points, stale: false };
-		} catch (e) {
+		} catch {
 			if (cached) return { points: cached.points, stale: true };
 			throw new Error(
 				`Could not get prices for ${key}. Check the ticker spelling and your connection.`,
@@ -408,7 +409,7 @@ function renderChart(
 
 	const mk = (tag: string, attrs: Record<string, string | number>, parent: Element = svg) => {
 		const node = document.createElementNS(svgNS, tag);
-		for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+		for (const k of Object.keys(attrs)) node.setAttribute(k, String(attrs[k]));
 		parent.appendChild(node);
 		return node;
 	};
@@ -571,6 +572,99 @@ function renderChart(
 class PriceRatioSettingTab extends PluginSettingTab {
 	constructor(private plugin: PriceRatioChartPlugin) {
 		super(plugin.app, plugin);
+	}
+
+	// Declarative settings for Obsidian 1.13 and later, so the settings are
+	// searchable in the app's settings search. Older versions ignore this and
+	// use display() below, which presents the same settings the classic way.
+	// The value accessors route through the plugin's own settings object and
+	// save path, so the price cache stored alongside the settings in the
+	// plugin's data file is never disturbed.
+
+	getSettingDefinitions(): SettingDefinitionItem[] {
+		const d = DEFAULT_SETTINGS;
+		return [
+			{
+				name: "Band levels",
+				desc: 'Standard deviation bands to draw, as a comma list. "2" draws just the two-SD bands; "1,2" draws both.',
+				control: { type: "text", key: "bandLevels", defaultValue: d.bandLevels },
+			},
+			{
+				name: "Show 200-day regression (red)",
+				control: { type: "toggle", key: "show200", defaultValue: d.show200 },
+			},
+			{
+				name: "Show 400-day regression (orange)",
+				control: { type: "toggle", key: "show400", defaultValue: d.show400 },
+			},
+			{
+				name: "Show 1,000-day regression (green)",
+				control: { type: "toggle", key: "show1000", defaultValue: d.show1000 },
+			},
+			{
+				name: "200-day line color",
+				control: { type: "text", key: "color200", defaultValue: d.color200 },
+			},
+			{
+				name: "400-day line color",
+				control: { type: "text", key: "color400", defaultValue: d.color400 },
+			},
+			{
+				name: "1,000-day line color",
+				control: { type: "text", key: "color1000", defaultValue: d.color1000 },
+			},
+			{
+				name: "Ratio line color",
+				desc: "Leave blank to use the theme's normal text color.",
+				control: { type: "text", key: "ratioColor", defaultValue: d.ratioColor },
+			},
+			{
+				name: "Price cache (hours)",
+				desc: "How long fetched prices are reused before refreshing. Cached prices also let notes open offline.",
+				control: { type: "number", key: "cacheHours", defaultValue: d.cacheHours, min: 0 },
+			},
+		];
+	}
+
+	getControlValue(key: string): unknown {
+		const s = this.plugin.settings as unknown as Record<string, unknown>;
+		return s[key];
+	}
+
+	setControlValue(key: string, value: unknown): void {
+		const s = this.plugin.settings;
+		switch (key) {
+			case "show200":
+				if (typeof value === "boolean") s.show200 = value;
+				break;
+			case "show400":
+				if (typeof value === "boolean") s.show400 = value;
+				break;
+			case "show1000":
+				if (typeof value === "boolean") s.show1000 = value;
+				break;
+			case "bandLevels":
+				if (typeof value === "string") s.bandLevels = value.trim() || DEFAULT_SETTINGS.bandLevels;
+				break;
+			case "color200":
+				if (typeof value === "string" && value.trim()) s.color200 = value.trim();
+				break;
+			case "color400":
+				if (typeof value === "string" && value.trim()) s.color400 = value.trim();
+				break;
+			case "color1000":
+				if (typeof value === "string" && value.trim()) s.color1000 = value.trim();
+				break;
+			case "ratioColor":
+				if (typeof value === "string") s.ratioColor = value.trim();
+				break;
+			case "cacheHours":
+				if (typeof value === "number" && isFinite(value) && value >= 0) s.cacheHours = value;
+				break;
+			default:
+				return;
+		}
+		void this.plugin.saveSettings();
 	}
 
 	display(): void {
